@@ -1,0 +1,19 @@
+# Local/system
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Generated caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# COMSOL/generated artifacts do not belong in the skill repo
+*.mph
+*.mphbin
+*.class
+*.log
+output/
+reports/
+figures/
