@@ -56,6 +56,44 @@ After failure:
 
 Do not rerun a failed long job without inspecting logs.
 
+## Gateblocked Workflow
+
+When a gate returns `BLOCKED`, do not stop thinking and do not reinterpret the blocked action as allowed. Unblock the workflow by reducing scope, fixing missing evidence, or adding a narrow diagnostic exception while keeping final acceptance false.
+
+1. Capture the exact gate command, request name, JSON result, blocked field, and reason.
+2. Classify the block:
+   - **final-claim block**: `final_acc`, `final_acceptance`, `stage_pass`, BCP/topology success, or "claim success" is blocked;
+   - **action block**: solve, model save, export, full-BZ/full41, CUDSS, or other expensive/mutating action is blocked;
+   - **diagnostic block**: readback, existing-data postprocess, reduced solve, participation, projection, or inspection draft is blocked;
+   - **state/config block**: gate script and stage-state files disagree, request name is too broad, or required evidence files are missing.
+3. If only final acceptance is blocked, continue legal diagnostics and write:
+   ```text
+   final_acceptance_claim = false
+   diagnostic_activity = <what was actually allowed and run>
+   ```
+4. If the request was too broad, run a narrower gate request before stopping. Common request names to try or add are:
+   ```text
+   readback
+   existing_data_postprocess
+   reduced_diagnostic_solve
+   participation_audit
+   projection_consistency_audit
+   band_resemblance_diagnostic
+   bcp_contact_classification
+   versioned_inspection_draft
+   ```
+5. If the gate is blocked by missing evidence, produce the missing legal artifact first: metrics JSON, manifest, geometry guard, tracking table, raw/tracked comparison, participation/leakage table, or stage summary.
+6. If no diagnostic request exists but the user asked for diagnostic work, patch the project's gate/state mechanism only for a named, bounded diagnostic exception. Add a test or recorded gate-check proving:
+   ```text
+   diagnostic_request = ALLOWED
+   final_acceptance_allowed = false
+   solve/save/export permissions = only those explicitly needed
+   ```
+7. If a save is needed only for human inspection, prefer a versioned inspection-draft request. Never overwrite a baseline or promote the draft to final.
+8. If all lower-tier diagnostic routes are blocked, report the blocking condition and the smallest project-local change needed to open a diagnostic path.
+
+Never self-set final success fields, final BCP pass, or project completion simply to escape a blocked gate.
+
 ## Known Failure Patterns
 
 | Symptom | Likely cause | Fix |
@@ -69,6 +107,9 @@ Do not rerun a failed long job without inspecting logs.
 | Bands look like vertical stripes | All eigenfrequencies plotted at each k | Plot tracked bands or mode-wide table correctly |
 | COMSOL GUI plot opens but does not respond | Missing result tree, dataset, PlotGroup, or in-model k-path variables | Add reproducible dataset/plot group and define the sweep variables inside the `.mph` |
 | Screening winner fails full recheck | Reduced k path overfit | Decide from full tracked recheck |
+| `final_acc` blocked but the user asked for diagnostics | Final claim and diagnostic work were conflated | Run or add a lower-tier diagnostic request; keep final claim false |
+| Gate blocks every request name | Request is too broad or no diagnostic exception exists | Add a named bounded diagnostic request with tests/state evidence |
+| BCP or X-point claim blocked | Final topology/contact claim requires stricter evidence | Run contact classification and band resemblance only as diagnostic/candidate evidence |
 | User sees route overlap in GUI but guard passes | Guard only checked cavity overlap | Add route-route overlap and pair-clearance metrics |
 | User still sees a broken contact after a "fix" | Builder, analyzer, and schematic are out of sync | Patch all three and regenerate `.mph` plus figures |
 | Plotting script fails on one Python runtime | Bundled/runtime Python lacks a needed plotting package | Detect a working project Python or document the fallback; do not hardcode a broken runtime |

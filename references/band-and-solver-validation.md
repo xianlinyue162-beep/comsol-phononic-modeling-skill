@@ -100,6 +100,99 @@ Choose metrics appropriate to the target:
 
 Keep subblock audits separate from full-target gates. For example, an AB-only four-term cancellation can diagnose a coupling subblock but cannot certify a full Hamiltonian with same-sublattice terms.
 
+## Reverse Engineering Mode
+
+Use Reverse Engineering Mode when a simulated band pair or small subspace is clean and reproducible but does not match the original declared target. The purpose is to infer a coherent alternative target, not to bypass final acceptance.
+
+Required evidence:
+
+- source model, variant ID, solver settings, k-grid, and tracked band IDs;
+- original target and proposed alternative target;
+- raw order vs tracked order;
+- gap map and contact-point candidate;
+- common affine fit in frequency or omega^2, with scale/offset recorded;
+- residual map or high-symmetry residual table;
+- tracking transitions, subspace/projection quality, and contamination/participation if available.
+
+Allowed conclusion format:
+
+```text
+reverse_engineering_mode = true
+resembles_target = <alternative target name>
+physical_evidence_level = diagnostic|candidate
+final_acceptance_claim = false
+missing_final_evidence = <projection, leakage, participation, full grid, topology index, etc.>
+```
+
+Do not discard a coherent alternative target because `final_acc` is blocked or because the original final target is still false. Keep it as diagnostic/candidate evidence until the project explicitly decides whether the alternative target is acceptable.
+
+## Band-Resemblance Diagnostic Acceptance
+
+Use this for statements such as "band10/band11 resemble the theory" or any analogous two-band/few-band claim. Fixed band numbers are only labels; the evidence must come from tracked identity and shape.
+
+Minimum diagnostic package:
+
+| Metric | Diagnostic use |
+|---|---|
+| `contact_gap_at_target` | whether the pair nearly touches at the predicted point |
+| `min_gap_location` | whether the smallest gap is at or near the predicted point |
+| `flat_band_bandwidth` | whether the companion/flat-like band stays narrow enough for the model |
+| `dispersive_band_residual_rmse` | whether the dispersive band shape follows theory |
+| `joint_residual_rmse` | whether both bands share one affine scale/offset |
+| `shape_correlation` or normalized RMSE | whether similarity survives normalization |
+| `subspace_min_overlap` | whether the selected pair is isolated/clean |
+| `tracking_transition_count` | whether identity swaps occurred |
+| `raw_tracked_mismatch_count` | whether fixed raw order is misleading |
+| `participation_or_leakage` | whether resemblance comes from the intended physical subspace |
+
+Suggested diagnostic thresholds are intentionally lighter than final acceptance and must be scaled to the project:
+
+```text
+min_gap_location near expected contact point, preferably exactly on the sampled point
+tracking_transition_count = 0
+raw_tracked_mismatch_count = 0 for the reported pair, or mismatch explained by tracking
+subspace_min_overlap >= 0.85, preferably >= 0.90
+joint normalized RMSE <= 0.10-0.15, or a documented project-specific tolerance
+flat-band bandwidth below the branch diagnostic limit
+participation/leakage does not show material contamination when computable
+```
+
+If these pass, Codex may write:
+
+```text
+band_resemblance_diagnostic_acceptance = true
+This is diagnostic/candidate evidence only, not stage pass or final acceptance.
+```
+
+Final success still requires the project's final gate, full target evidence, and any required projection/topological/leakage checks.
+
+## BCP / X-Point Contact Classification
+
+Use contact classification for band-crossing point (BCP), avoided crossing, Dirac-like, exceptional, or high-symmetry contact claims. The same workflow applies to Gamma, X, Y, M, K, or arbitrary k-points.
+
+Compute:
+
+```text
+gap(k) = abs(f_upper(k) - f_lower(k))
+K_min = argmin gap(k)
+Delta_target = gap(K_target)
+contact_location_error = distance(K_min, K_target) in reciprocal coordinates or grid steps
+relative_contact_gap = Delta_target / max(band_span, median_gap, project_scale)
+```
+
+Classify conservatively:
+
+| Class | Conditions | Allowed statement |
+|---|---|---|
+| no_contact | gap is not locally small or pair is not clean | no contact evidence |
+| off_target_contact | `K_min` is real but away from target | contact exists away from target |
+| near_target_avoided_crossing | target gap is small, but not minimum or curvature/order is inconsistent | possible avoided crossing |
+| target_contact_diagnostic | `K_min` is at/near target, gap is small, tracking/subspace clean | diagnostic contact evidence |
+| target_contact_candidate | diagnostic contact plus full-grid or dense-path stability and contamination checks | candidate evidence |
+| final_BCP_or_topology | all project final gates and topological/projection requirements pass | final claim allowed |
+
+For an X-point contact, record `K_target = X = (pi, 0)` or the project's X convention, `Delta_X`, grid resolution, and whether the full-BZ min gap is at X. Do not use a Gamma-gap metric to reject an X-target candidate unless the active theory predicts Gamma contact.
+
 ## Effective-Model Diagnostics
 
 Use fitted or projected models to guide engineering, not to hide failures:

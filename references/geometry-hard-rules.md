@@ -22,6 +22,53 @@ route_route_overlap_volume_mm3 > 0
 
 If a stage defines additional guards such as `diag_boundary_cover_count` or a route-pair clearance threshold, enforce them before solve.
 
+## V20-Inspired Parent-Cell Pattern
+
+The route3 v020 inspection draft is a useful geometry pattern, but its coordinates and route names are project-specific. Generalize the pattern, not the private target:
+
+- build a real 3D parent cell, not a 2D sketch or post-processing-only diagram;
+- separate **resonator domains**, **main coupling routes**, and **endpoint tuning blocks**;
+- assign every generated primitive a stable `feature`, `role`, `route_id`, and `piece_role`;
+- log every feature center and size in physical units;
+- use one explicit union or assembly policy and record whether internal boundaries are kept;
+- run geometry guards and periodic face readback before any solve or acceptance claim.
+
+For a rectangular/block-based model, each primitive should be traceable in a table like:
+
+```text
+BOX,feature=<tag>,role=cavity|duct|joint|tuner|support,
+route_id=<physical route or resonator id>,
+piece_role=<same-cell, boundary-exit, boundary-entry, endpoint-tuner, ...>,
+cx=<...>,cy=<...>,cz=<...>,sx=<...>,sy=<...>,sz=<...>
+```
+
+For non-block geometries, emit equivalent centerline, radius/width, thickness, endpoint, and domain readback. The important point is auditability: a later agent must be able to reconstruct what touches what without opening the GUI.
+
+## Resonator / Route / Tuner Separation
+
+Do not mix the physical roles of geometry features.
+
+| Role | Required evidence | Common failure |
+|---|---|---|
+| Resonator or cavity domain | location, size, material/physics domain, probe/region label | accidental size change hidden inside route tuning |
+| Main internal route | route ID, endpoint IDs, width/thickness, centerline, same-cell semantics | route floats near a resonator but does not face-contact it |
+| Boundary/foldback route | route ID shared across exit/entry pieces, distinct `piece_role`, periodic side, width/thickness, z/layer | exit and entry pieces use stale or ambiguous boundary selections |
+| Joint/cover block | corner/junction/end-cap location and same width as adjacent route unless validated otherwise | visual crossing without physical contact |
+| Endpoint tuning block | delta/contact length, endpoint scope, whether topology/global width changed | treating a tiny compensation block as a new untracked coupling path |
+
+Endpoint tuning is allowed in diagnostic geometry only when it is explicitly declared as a local perturbation. Record:
+
+```text
+endpoint_scope = source_side|destination_side|both|specific_port
+delta_contact_len_mm = <value>
+topology_changed = false unless intentionally redesigned
+global_width_changed = false unless intentionally redesigned
+affected_route_id = <route family>
+paired_internal_and_boundary_tuners = true|false
+```
+
+For symmetric endpoints, add paired tuner blocks rather than a single off-axis sliver. For boundary routes, apply the same endpoint treatment to the corresponding exit and entry pieces unless the stage intentionally tests asymmetry.
+
 ## Coupling Rod Rules
 
 Use these rules for `AB_same`, `AB_x_plus`, `AB_y_minus`, `AB_diag_two_boundary`, `AA_x_neighbor`, `BB_y_neighbor`, and future coupling rods:
@@ -37,6 +84,9 @@ Use these rules for `AB_same`, `AB_x_plus`, `AB_y_minus`, `AB_diag_two_boundary`
 9. Keep routes printable: avoid floating pieces, needle-thin necks, tiny sliver overlaps, and unsupported islands.
 10. Preserve stable names for routes, segments, covers, endpoints, selections, ports, and probes.
 11. Do not allow different route families to occupy the same acoustic volume. For example, `BB_y_neighbor` and `AB_y_minus` must have positive clearance or a documented non-interacting layer separation; a visual overlap or computed `route_route_overlap_volume_mm3 > 0` blocks screening.
+12. Build polyline routes as explicit axis-aligned or curved segments plus joint blocks. A bend is not valid unless the adjacent pieces face-contact through a named joint/cover or a validated continuous curve.
+13. For boundary routes, split the same physical route into named exit and entry pieces instead of one ambiguous through-boundary object. The shared `route_id` preserves physical identity; `piece_role` preserves which side of the periodic cut each piece belongs to.
+14. Boundary-center features must be clamped or offset so their physical thickness stays inside the unit cell while still touching the periodic face.
 
 For non-acoustic projects, translate the same checks:
 
@@ -71,6 +121,17 @@ Boundary-crossing routes need special care:
 - In elastic/solid models, also check whether periodic faces remain compatible meshes or selected pairs after geometry edits.
 - In 3D layered designs, verify vertical clearances as actual 3D separation, not only projection separation.
 
+Every periodic model should emit:
+
+```text
+GEOMETRY_BBOX_READBACK = xmin,xmax,ymin,ymax,zmin,zmax,tol
+PERIODIC_FACE_SET_READBACK(axis=x) = source_faces,destination_faces
+PERIODIC_FACE_SET_READBACK(axis=y) = source_faces,destination_faces
+FLOQUET_PAIR_READBACK(axis=x|y) = source_faces,destination_faces,kFloquet
+```
+
+Hard fail if a periodic face set is empty, source/destination faces are not explicitly assigned, or the readback does not match the active Bloch/Floquet variables. For non-rectangular lattices, use the equivalent lattice-vector face-pair readback.
+
 ## Manufacturability And Meshability
 
 Guard both physics and fabrication:
@@ -82,6 +143,19 @@ Guard both physics and fabrication:
 - Mesh size must resolve the narrowest physical feature and the shortest relevant wavelength.
 - Boolean union/difference operations should be explicit; do not depend on visually overlapping blocks to imply a physical connection.
 - If internal boundaries are disabled (`intbnd=false`), confirm the union still represents the intended connected domain.
+- Record a manufacturability readback with cell size, resonator size, route widths/thicknesses, route width ratios when relevant, material domain, and minimum wall/clearance threshold.
+- Confirm the final geometry entity counts and bounding box after the geometry run; do not rely on pre-run construction logs alone.
+
+For diagnostic variants that change stiffness/loading with small local blocks, the variant is acceptable only if:
+
+```text
+geometry_guard_final = pass
+cavity_route_overlap = 0
+route_route_overlap = 0
+main route topology unchanged unless the variant says otherwise
+endpoint_tuner_count and endpoint_tuner_scope recorded
+no new floating island or unsupported sliver
+```
 
 ### Diagonal/two-boundary contact audit
 
@@ -129,7 +203,9 @@ When a route-level negative sign has already been certified by a valid isolated 
 A geometry guard should compute or record:
 
 - Route segment count and cover count.
+- Joint count and whether every polyline bend has a joint/cover.
 - Endpoint cover coverage.
+- Endpoint tuner count, scope, delta length/area, and whether it is paired between same-cell and boundary pieces.
 - Junction gap count.
 - Pad block count.
 - Cavity and duct overlap volume.
@@ -137,6 +213,8 @@ A geometry guard should compute or record:
 - Diagonal boundary cover count when applicable.
 - Script-schematic cover counts for any route that crosses periodic boundaries.
 - Minimum face-contact area or explicit endpoint contact status when available.
+- Geometry entity readback: points, edges, faces, domains, and bounding box after `geom.run`.
+- Periodic face set and Floquet pair readback for every active lattice direction.
 - Candidate ID, source model path, generated model path, and stage.
 
 Guard failures should block screening and full solves. The fix is geometry redesign, not a solver rerun.

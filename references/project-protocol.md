@@ -33,6 +33,8 @@ Every material stage should record:
 solve_permission = true|false
 model_save_permission = true|false
 image_export_permission = true|false
+diagnostic_permission = true|false
+final_acceptance_permission = true|false
 cudss_permission = false unless explicitly authorized and justified
 ```
 
@@ -44,6 +46,38 @@ Rules:
 - Do not enable cuDSS or other special solver backends unless the stage explicitly allows it.
 - Do not inherit permission silently from a prior stage; write it into runner status and summary.
 - If a user authorizes a block of work, quote the authorization in metrics/summary and constrain the runner to that block.
+- Do not let a blocked final acceptance gate prevent lower-risk diagnostics that are separately allowed.
+
+## Gate Layering
+
+Treat gates as layered controls, not one global stop flag:
+
+| Gate layer | Controls | Does not control |
+|---|---|---|
+| Readback/audit | inspection of existing files, model tree, state, metrics, manifests, and logs | final success language |
+| Diagnostic | bounded reduced solves, post-processing, tracking, participation, projection consistency, and versioned inspection drafts | final success language |
+| Engineering candidate | whether a candidate is worth preserving for stronger recheck | final stage pass |
+| Final acceptance | whether Codex may claim target success, BCP/topological success, stage pass, or final acceptance | legal diagnostics below that tier |
+
+When a project exposes a gate script such as `check_stage_gate.py`, always run the exact request needed for the action. If `final_acc`, `final_acceptance`, or `stage_pass` is blocked, record:
+
+```text
+final_acceptance_claim = false
+diagnostic_activity = allowed_or_blocked_by_its_own_gate
+```
+
+If a broad request is blocked but the user asked for diagnosis, retry with a narrower diagnostic request before stopping. Safe request names are project-specific, but common patterns are:
+
+```text
+readback
+existing_data_postprocess
+reduced_diagnostic_solve
+participation_audit
+projection_consistency_audit
+versioned_inspection_draft
+```
+
+Adding or repairing a diagnostic exception is allowed only when it is scoped, recorded in the stage state, covered by a test or gate-check evidence, and keeps final acceptance false. Never change a final gate just to continue exploration.
 
 ## Stage Ladder
 
@@ -54,10 +88,11 @@ Use stage names as evidence boundaries, not decoration:
 3. **Geometry contract**: list required solids, voids, routes, ports, boundaries, joints/covers, clearances, and guard thresholds.
 4. **Geometry generation**: create or edit `.mph` only when save permission exists; save only under stage-local `model/`.
 5. **Geometry guard / visual audit**: compute geometry metrics and generate script figures before solving.
-6. **Screening**: reduced k-point solve used only to rank candidates.
-7. **Full recheck**: full k-path solve and mode/projection tracking for decision-quality evidence.
-8. **Decision**: compare against the target and decide continue/refine/stop/reformulate.
-9. **Handoff/docs**: summarize state, artifacts, permissions, next step, and hard rules.
+6. **Reverse engineering / resemblance diagnosis**: when the simulated bands are clean but miss the original target, fit the alternative target they resemble and classify the result as diagnostic, not final.
+7. **Screening**: reduced k-point solve used only to rank candidates.
+8. **Full recheck**: full k-path solve and mode/projection tracking for decision-quality evidence.
+9. **Decision**: compare against the target and decide continue/refine/stop/reformulate; preserve coherent alternative-target candidates separately.
+10. **Handoff/docs**: summarize state, artifacts, permissions, next step, and hard rules.
 
 When the user asks for faster progress, batch adjacent contract/guard/doc-only stages, but do not drop metrics, static scans, figures, logs, or `_stage_docs` sync.
 
@@ -95,6 +130,8 @@ Pick the next branch from evidence:
 | Reduced screening winner fails full recheck | Inspect leakage/tracking; do not trust screening |
 | Mode tracking unreliable | Repair probes/subspace/tracking before geometry sweeps |
 | Width sweeps give tiny improvements | Stop blind sweeps and change topology or assumptions |
+| Final gate blocks but diagnostics remain useful | Downgrade to a named diagnostic request; report no final claim |
+| Clean band pair resembles a different target | Enter reverse-engineering mode and preserve it as alternative-target evidence |
 
 ## Documentation Style
 
