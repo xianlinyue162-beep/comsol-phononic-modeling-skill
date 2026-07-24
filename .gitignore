@@ -8,6 +8,9 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.codegraph/
+.coverage
+htmlcov/
 
 # COMSOL/generated artifacts do not belong in the skill repo
 *.mph

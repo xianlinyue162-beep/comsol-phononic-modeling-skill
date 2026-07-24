@@ -1,4 +1,4 @@
 interface:
   display_name: "COMSOL Phononic Modeling"
-  short_description: "Guarded COMSOL workflow for phononic, acoustic, elastic-wave, reverse-engineered band, and gated evidence modeling."
-  default_prompt: "Use $comsol-phononic-modeling to run a guarded COMSOL phononic-crystal or periodic wave-modeling workflow with geometry guards, layered gates, reverse-engineering diagnostics, band resemblance, and evidence artifacts."
+  short_description: "3D COMSOL phononic models with evidence gates"
+  default_prompt: "Use $comsol-phononic-modeling to design or audit a formal 3D COMSOL phononic model with deterministic construction, solver, finite-element projection, and claim gates."

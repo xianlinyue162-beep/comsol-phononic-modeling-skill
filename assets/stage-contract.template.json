@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "stage_id": "REPLACE_ME",
+  "created_at": null,
+  "project": {
+    "model_family": null,
+    "formal_dimension": 3,
+    "comsol_version": null,
+    "generator": {
+      "path": null,
+      "sha256": null
+    },
+    "source_model": {
+      "path": null,
+      "sha256": null
+    },
+    "job_directory": null
+  },
+  "scope": {
+    "mode": "readback",
+    "target": null,
+    "authorization_evidence": null,
+    "forbidden_actions": []
+  },
+  "permissions": {
+    "diagnostic": null,
+    "model_build": null,
+    "model_save": null,
+    "mesh": null,
+    "solve": null,
+    "image_export": null,
+    "final_acceptance": null,
+    "special_solver": null
+  },
+  "execution": {
+    "model_built": false,
+    "geometry_guard_pass": false,
+    "model_saved": false,
+    "build_reopen_verified": false,
+    "mesh_completed": false,
+    "mesh_quality_pass": false,
+    "mesh_convergence_pass": false,
+    "solve_started": false,
+    "solve_completed": false,
+    "results_extracted": false,
+    "final_model_saved": false,
+    "final_reopen_verified": false,
+    "backend_configured": null,
+    "backend_actual": null,
+    "mesh_signature": null
+  },
+  "solver_gate": {
+    "mesh_signature_match": null,
+    "cudss_probe_completed": false,
+    "required_device_memory_bytes": null,
+    "live_free_device_memory_bytes": null,
+    "ratio_limit": 0.85,
+    "decision": null
+  },
+  "fe_validation": {
+    "mode_identity_checked": false,
+    "dof_mapping_verified": false,
+    "vector_field_crosscheck_pass": false,
+    "inner_product_verified": false,
+    "strict_projector_completed": false,
+    "projector_gates_pass": false,
+    "eigenvector_tracking_completed": false,
+    "effective_operator_comparison_completed": false,
+    "mode_count_convergence_pass": false
+  },
+  "physics_validation": {
+    "dispersion_comparison_completed": false,
+    "static_wsl_observed": false,
+    "transient_solve_completed": false,
+    "native_fe_projection_completed": false,
+    "remote_band_leakage_gate_pass": false,
+    "time_step_convergence_pass": false,
+    "invariant_computed": false,
+    "boundary_evidence_pass": false,
+    "finite_size_convergence_pass": false
+  },
+  "claims": {
+    "geometry_ready": false,
+    "dispersion_supported": false,
+    "static_wsl_supported": false,
+    "native_transient_field_solved": false,
+    "operator_reproduction_proven": false,
+    "dynamic_lzt_proven": false,
+    "bulk_topology_proven": false,
+    "bulk_boundary_correspondence_proven": false,
+    "final_acceptance": false
+  },
+  "artifacts": [],
+  "invalid_artifacts": [],
+  "blockers": [],
+  "decision": {
+    "status": "PREPARED_NOT_RUN",
+    "validation_pass": false,
+    "claim_boundary": "No build, mesh, solve, extraction, or physics claim has been completed.",
+    "next_action": null,
+    "acceptance_manifest_sha256": null
+  }
+}
